@@ -61,7 +61,7 @@ Options (all off by default):
 ## Output
 
 One CSV row per suggested move, with:
-- **`Rank`** (`1, 2, 3, ...`) and **`Confidence`** (`High`, `Medium`, `Low`) computed from **Cohen's $q$** via Fisher's $z$-transformation ($q = \operatorname{atanh}(r_{\text{rec}}) - \operatorname{atanh}(r_{\text{curr}})$: `High` $\ge 0.30$, `Medium` $\ge 0.10$, `Low` $< 0.10$)
+- **`Rank`** (`1, 2, 3, ...`) and **`Confidence`** (`High`, `Medium`, `Low`) computed from **Cohen's $q$** via Fisher's $z$-transformation ($q = \mathrm{atanh}(r_{\text{rec}}) - \mathrm{atanh}(r_{\text{curr}})$: `High` $\ge 0.30$, `Medium` $\ge 0.10$, `Low` $< 0.10$)
 - Fully-qualified `Source Class` and `Recommended Class` names
 - `Current Similarity`, `Recommended Similarity`, `Similarity Gain`, and `Candidate Count`
 - `Shared Terms (Current)` and `Shared Terms (Recommended)` (top contributing terms behind each score)
