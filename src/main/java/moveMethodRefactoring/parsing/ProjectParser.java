@@ -58,13 +58,15 @@ public final class ProjectParser {
         this.options = options;
         ParserConfiguration config = new ParserConfiguration()
                 .setLanguageLevel(ParserConfiguration.LanguageLevel.BLEEDING_EDGE)
-                .setCharacterEncoding(StandardCharsets.UTF_8);
+                .setCharacterEncoding(StandardCharsets.UTF_8)
+                .setAttributeComments(false);
         this.parser = new JavaParser(config);
     }
 
     public List<ClassInfo> parse(Path root) throws IOException {
-        // Pass 1: parse every file and collect the names the developers declared.
-        Map<Path, CompilationUnit> units = new LinkedHashMap<>();
+        // Pass 1: parse each file, collect developer-declared names, and discard ASTs immediately.
+        vocabulary = new ProjectVocabulary();
+        List<Path> validFiles = new ArrayList<>();
         for (Path file : javaFiles(root)) {
             ParseResult<CompilationUnit> result = parser.parse(file);
             Optional<CompilationUnit> cu = result.getResult();
@@ -72,17 +74,22 @@ public final class ProjectParser {
                 skippedFiles.add(file + " : " + result.getProblems());
                 continue;
             }
-            units.put(file, cu.get());
+            vocabulary.add(cu.get());
+            validFiles.add(file);
         }
-        vocabulary = ProjectVocabulary.of(units.values());
 
-        // Pass 2: build class and method documents from project identifiers only.
+        // Pass 2: re-parse one file at a time so only one AST is in memory at once.
         Map<String, ClassInfo> classes = new LinkedHashMap<>();
-        for (Map.Entry<Path, CompilationUnit> unit : units.entrySet()) {
-            for (ClassOrInterfaceDeclaration type : classesOf(unit.getValue())) {
+        for (Path file : validFiles) {
+            ParseResult<CompilationUnit> result = parser.parse(file);
+            Optional<CompilationUnit> cu = result.getResult();
+            if (!result.isSuccessful() || !cu.isPresent()) {
+                continue;
+            }
+            for (ClassOrInterfaceDeclaration type : classesOf(cu.get())) {
                 ClassInfo info = toClassInfo(type);
                 if (classes.containsKey(info.getQualifiedName())) {
-                    skippedFiles.add(unit.getKey() + " : duplicate class " + info.getQualifiedName() + " ignored");
+                    skippedFiles.add(file + " : duplicate class " + info.getQualifiedName() + " ignored");
                     continue;
                 }
                 classes.put(info.getQualifiedName(), info);

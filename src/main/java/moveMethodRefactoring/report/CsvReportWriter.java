@@ -15,21 +15,32 @@ import java.util.Locale;
 public final class CsvReportWriter {
 
     private static final String HEADER =
-            "Source Class,Method,Current Class Similarity,Recommended Class,"
-            + "Recommended Class Similarity,Candidate Count,"
-            + "Shared Terms (Current),Shared Terms (Recommended),All Candidates";
+            "Rank,Confidence,Source Class,Method,Recommended Class,"
+            + "Current Similarity,Recommended Similarity,Similarity Gain,"
+            + "Candidate Count,Shared Terms (Current),Shared Terms (Recommended),All Candidates";
 
     public void write(List<Recommendation> recommendations, Path output) throws IOException {
+        Path parent = output.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
         try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(output, StandardCharsets.UTF_8))) {
             out.println(HEADER);
+            int rank = 1;
             for (Recommendation r : recommendations) {
                 Candidate best = r.getBest();
+                double currentSim = r.getCurrentSimilarity();
+                double bestSim = best.getSimilarity();
+                double gain = r.getSimilarityGain();
                 out.println(String.join(",",
+                        String.valueOf(rank++),
+                        confidence(currentSim, bestSim),
                         csv(r.getSourceClass().getQualifiedName()),
                         csv(r.getMethod().getSignature()),
-                        number(r.getCurrentSimilarity()),
                         csv(best.getClazz().getQualifiedName()),
-                        number(best.getSimilarity()),
+                        number(currentSim),
+                        number(bestSim),
+                        number(gain),
                         String.valueOf(r.getCandidates().size()),
                         csv(r.getCurrentExplanation()),
                         csv(best.getExplanation()),
@@ -38,11 +49,35 @@ public final class CsvReportWriter {
         }
     }
 
+    /**
+     * Confidence based on Cohen's q effect size for the difference between two
+     * cosine/correlation values via Fisher's z-transformation:
+     *   z(r) = atanh(r) = 0.5 * ln((1 + r) / (1 - r))
+     *   q    = z(r_rec) - z(r_curr)
+     *
+     * Standard thresholds (Cohen, 1988):
+     *   q >= 0.30 : medium-to-large effect (High)
+     *   q >= 0.10 : small effect           (Medium)
+     *   q <  0.10 : negligible effect      (Low)
+     */
+    private static String confidence(double currentSim, double recommendedSim) {
+        double q = fisherZ(recommendedSim) - fisherZ(currentSim);
+        if (q >= 0.30) return "High";
+        if (q >= 0.10) return "Medium";
+        return "Low";
+    }
+
+    private static double fisherZ(double r) {
+        double clamped = Math.min(r, 0.999999);
+        return 0.5 * Math.log((1.0 + clamped) / (1.0 - clamped));
+    }
+
     private static String allCandidates(Recommendation r) {
         StringBuilder sb = new StringBuilder();
         for (Candidate c : r.getCandidates()) {
             if (sb.length() > 0) sb.append("; ");
-            sb.append(c.getClazz().getQualifiedName()).append('=').append(number(c.getSimilarity()));
+            sb.append(c.getClazz().getQualifiedName())
+              .append('=').append(number(c.getSimilarity()));
         }
         return sb.toString();
     }

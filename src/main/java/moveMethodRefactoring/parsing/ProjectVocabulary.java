@@ -30,19 +30,23 @@ final class ProjectVocabulary {
     static ProjectVocabulary of(Collection<CompilationUnit> units) {
         ProjectVocabulary v = new ProjectVocabulary();
         for (CompilationUnit cu : units) {
-            for (FieldDeclaration f : cu.findAll(FieldDeclaration.class)) {
-                for (VariableDeclarator var : f.getVariables()) {
-                    v.fieldNames.add(var.getNameAsString());
-                }
-            }
-            for (EnumConstantDeclaration e : cu.findAll(EnumConstantDeclaration.class)) {
-                v.fieldNames.add(e.getNameAsString());
-            }
-            for (MethodDeclaration m : cu.findAll(MethodDeclaration.class)) {
-                v.methodNames.add(m.getNameAsString());
-            }
+            v.add(cu);
         }
         return v;
+    }
+
+    void add(CompilationUnit cu) {
+        for (FieldDeclaration f : cu.findAll(FieldDeclaration.class)) {
+            for (VariableDeclarator var : f.getVariables()) {
+                fieldNames.add(var.getNameAsString());
+            }
+        }
+        for (EnumConstantDeclaration e : cu.findAll(EnumConstantDeclaration.class)) {
+            fieldNames.add(e.getNameAsString());
+        }
+        for (MethodDeclaration m : cu.findAll(MethodDeclaration.class)) {
+            methodNames.add(m.getNameAsString());
+        }
     }
 
     boolean isProjectField(String name) {

@@ -52,4 +52,7 @@ public final class Recommendation {
 
     /** C' = bestClass(m, T). */
     public Candidate getBest()             { return candidates.get(0); }
+
+    /** Improvement of the best candidate over the current class: bestSim - currentSim. */
+    public double getSimilarityGain()      { return getBest().getSimilarity() - currentSimilarity; }
 }

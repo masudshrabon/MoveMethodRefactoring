@@ -49,6 +49,16 @@ public final class MoveMethodRecommender {
                 if (r != null) result.add(r);
             }
         }
+        Collections.sort(result, new Comparator<Recommendation>() {
+            @Override
+            public int compare(Recommendation a, Recommendation b) {
+                int byGain = Double.compare(b.getSimilarityGain(), a.getSimilarityGain());
+                if (byGain != 0) return byGain;
+                int byBest = Double.compare(b.getBest().getSimilarity(), a.getBest().getSimilarity());
+                return byBest != 0 ? byBest
+                        : a.getMethod().toString().compareTo(b.getMethod().toString());
+            }
+        });
         return result;
     }
 
