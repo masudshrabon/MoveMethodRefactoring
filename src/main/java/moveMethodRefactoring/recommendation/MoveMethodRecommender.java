@@ -32,13 +32,22 @@ public final class MoveMethodRecommender {
     private final ContextualSimilarity similarity;
     private final double minimumMargin;
     private final int explainTerms;
+    private final boolean dependencyCheck;
+    private final boolean skipTrivialMethods;
 
     /** @param minimumMargin how much higher contextSim(m, Ci) must be than contextSim(m, C); 0 = Algorithm 1 as written. */
     public MoveMethodRecommender(ContextualSimilarity similarity, double minimumMargin, int explainTerms) {
+        this(similarity, minimumMargin, explainTerms, false, false);
+    }
+
+    public MoveMethodRecommender(ContextualSimilarity similarity, double minimumMargin, int explainTerms,
+                                 boolean dependencyCheck, boolean skipTrivialMethods) {
         if (minimumMargin < 0) throw new IllegalArgumentException("minimumMargin must be >= 0");
         this.similarity = similarity;
         this.minimumMargin = minimumMargin;
         this.explainTerms = explainTerms;
+        this.dependencyCheck = dependencyCheck;
+        this.skipTrivialMethods = skipTrivialMethods;
     }
 
     public List<Recommendation> recommend(Collection<ClassInfo> system) {
@@ -65,6 +74,7 @@ public final class MoveMethodRecommender {
     /** Returns the recommendation for one method, or null when T is empty. */
     public Recommendation recommend(MethodInfo m, Collection<ClassInfo> system) {
         if (m.getBodyTerms().isEmpty()) return null;            // nothing to compare
+        if (skipTrivialMethods && m.isTrivial()) return null;
 
         ClassInfo current = m.getOwner();                         // Line 2
         double currentSim = similarity.contextSim(m, current);
@@ -72,6 +82,10 @@ public final class MoveMethodRecommender {
 
         for (ClassInfo ci : system) {                             // Line 4
             if (ci == current || ci.isInterface()) continue;
+            if (dependencyCheck) {
+                int targetCoupling = m.couplingTo(ci);
+                if (targetCoupling == 0 || targetCoupling <= m.getSelfCoupling()) continue;
+            }
             double sim = similarity.contextSim(m, ci);
             if (sim > currentSim + minimumMargin) {               // Line 5 (modified)
                 t.add(new Candidate(ci, sim));                    // Line 6

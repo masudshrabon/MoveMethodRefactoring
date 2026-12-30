@@ -26,6 +26,11 @@ public final class IdentifierTokenizer {
             "throw", "throws", "transient", "try", "void", "volatile", "while",
             "true", "false", "null", "var", "record", "yield", "sealed", "permits"));
 
+    /** Generic Java accessor and connector words that carry no domain meaning. */
+    static final Set<String> STOP_WORDS = new HashSet<>(Arrays.asList(
+            "get", "set", "is", "has", "to", "of", "by", "for", "with", "from",
+            "in", "on", "at", "as", "or", "and", "not", "the"));
+
     private final PorterStemmer stemmer = new PorterStemmer();
 
     public List<String> tokenize(String identifier) {
@@ -34,7 +39,11 @@ public final class IdentifierTokenizer {
 
         for (String word : splitWords(identifier)) {
             String lower = word.toLowerCase();
-            if (lower.length() < MIN_WORD_LENGTH || JAVA_KEYWORDS.contains(lower)) continue;
+            if (lower.length() < MIN_WORD_LENGTH
+                    || JAVA_KEYWORDS.contains(lower)
+                    || STOP_WORDS.contains(lower)) {
+                continue;
+            }
             terms.add(stemmer.stem(lower));
         }
         return terms;

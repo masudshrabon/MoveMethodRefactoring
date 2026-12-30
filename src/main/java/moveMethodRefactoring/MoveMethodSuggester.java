@@ -43,7 +43,9 @@ public final class MoveMethodSuggester {
         Corpus corpus = Corpus.of(classes);
         ContextualSimilarity similarity =
                 new ContextualSimilarity(corpus, options.excludeOwnNameFromCurrentClass);
-        return new MoveMethodRecommender(similarity, options.minimumMargin, options.explainTerms)
+        return new MoveMethodRecommender(
+                similarity, options.minimumMargin, options.explainTerms,
+                options.dependencyCheck, options.skipTrivialMethods)
                 .recommend(classes);
     }
 

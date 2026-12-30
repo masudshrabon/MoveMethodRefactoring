@@ -23,6 +23,10 @@ public final class ClassInfo {
     }
 
     public String getQualifiedName() { return qualifiedName; }
+    public String getSimpleName() {
+        int dot = qualifiedName.lastIndexOf('.');
+        return dot >= 0 ? qualifiedName.substring(dot + 1) : qualifiedName;
+    }
     public boolean isInterface()     { return isInterface; }
     public TermBag getFieldTerms()   { return fieldTerms; }
     public List<MethodInfo> getMethods() { return Collections.unmodifiableList(methods); }

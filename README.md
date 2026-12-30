@@ -14,7 +14,15 @@ C' <- bestClass(m, T)
 
 `contextSim` is the cosine similarity of tf-idf vectors built from
 developer-written identifiers (field and method names), split on
-camelCase/PascalCase, with Java keywords removed and Porter stemming applied.
+camelCase/PascalCase, with Java keywords and generic accessor words removed
+and Porter stemming applied.
+
+## How It Works (In Simple Terms)
+
+1. **Read the Java project (`ProjectParser`):** Scans all `.java` files, skips trivial methods (like one-line getters/setters and `main`), and collects the meaningful words from each class's fields and methods as well as which classes each method actually interacts with.
+2. **Score similarity (`Corpus`, `TfIdfVectorizer`, `ContextualSimilarity`):** Turns each method and class into a word-weight vector (TF-IDF) so rare domain words count more than common ones, then measures how similar a method's body is to each class using cosine similarity.
+3. **Check structural dependency & recommend (`MoveMethodRecommender`):** For each method, checks if another non-interface class has both stronger structural coupling (more member accesses to that class than to its own class) and higher contextual similarity than its current class.
+4. **Rank & export (`CsvReportWriter`):** Sorts the recommendations by similarity gain, assigns a confidence level (`High`, `Medium`, `Low`), and writes the results to a CSV file.
 
 ## Structure (`src/main/java/moveMethodRefactoring`)
 
@@ -49,7 +57,7 @@ java -Xmx4g -jar MoveMethodRefactoring.jar "C:\path\to\repo" "output\suggestions
 - `projectRoot`: folder containing the Java sources to analyse (default: `dataset/SampleShop`)
 - `output.csv`: output CSV path; parent directories are created automatically (default: `move_method_suggestions.csv`)
 
-Options (all off by default):
+Options:
 
 | Option | Effect |
 |---|---|
@@ -57,6 +65,8 @@ Options (all off by default):
 | `--nested` | also analyse nested/inner classes |
 | `--exclude-own-name` | leave the method's own name out of its current class's document |
 | `--locals` | add parameter and local variable names to method documents |
+| `--dependency` / `--no-dependency` | require stronger structural coupling to the target class than to the current class (on by default) |
+| `--no-trivial-filter` | include trivial single-statement getters/setters and `main` |
 
 ## Output
 

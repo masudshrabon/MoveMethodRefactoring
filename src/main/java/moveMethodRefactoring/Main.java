@@ -38,6 +38,9 @@ public final class Main {
             else if (arg.equals("--nested")) options.includeNestedClasses = true;
             else if (arg.equals("--exclude-own-name")) options.excludeOwnNameFromCurrentClass = true;
             else if (arg.equals("--locals")) options.includeLocalVariables = true;
+            else if (arg.equals("--dependency")) options.dependencyCheck = true;
+            else if (arg.equals("--no-dependency")) options.dependencyCheck = false;
+            else if (arg.equals("--no-trivial-filter")) options.skipTrivialMethods = false;
             else if (arg.startsWith("--")) {
                 System.err.println("Unknown option: " + arg);
                 System.exit(2);

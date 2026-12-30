@@ -27,11 +27,19 @@ public final class SuggesterOptions {
     /** How many top contributing terms to report per similarity score. */
     public int explainTerms = 5;
 
+    /** Require stronger structural coupling to the target class than to the current class. */
+    public boolean dependencyCheck = true;
+
+    /** Skip trivial methods (single-statement getters/setters and {@code main}). */
+    public boolean skipTrivialMethods = true;
+
     @Override
     public String toString() {
         return "margin=" + minimumMargin
                 + ", nestedClasses=" + includeNestedClasses
                 + ", excludeOwnName=" + excludeOwnNameFromCurrentClass
-                + ", localVariables=" + includeLocalVariables;
+                + ", localVariables=" + includeLocalVariables
+                + ", dependency=" + dependencyCheck
+                + ", skipTrivial=" + skipTrivialMethods;
     }
 }

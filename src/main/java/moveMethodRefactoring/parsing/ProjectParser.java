@@ -10,7 +10,12 @@ import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.Parameter;
 import com.github.javaparser.ast.body.TypeDeclaration;
 import com.github.javaparser.ast.body.VariableDeclarator;
+import com.github.javaparser.ast.expr.AssignExpr;
+import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.stmt.BlockStmt;
+import com.github.javaparser.ast.stmt.ExpressionStmt;
+import com.github.javaparser.ast.stmt.ReturnStmt;
+import com.github.javaparser.ast.stmt.Statement;
 import moveMethodRefactoring.SuggesterOptions;
 import moveMethodRefactoring.model.ClassInfo;
 import moveMethodRefactoring.model.MethodInfo;
@@ -22,6 +27,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -128,10 +135,21 @@ public final class ProjectParser {
         String name = type.getFullyQualifiedName().orElse(type.getNameAsString());
         ClassInfo info = new ClassInfo(name, type.isInterface());
 
+        Set<String> ownFields = new HashSet<>();
+        Map<String, String> ownFieldTypes = new HashMap<>();
         for (FieldDeclaration field : type.getFields()) {
+            String fieldType = ProjectVocabulary.simpleTypeName(field.getElementType().asString());
             for (VariableDeclarator var : field.getVariables()) {
-                addTerms(info.getFieldTerms(), var.getNameAsString());
+                String fieldName = var.getNameAsString();
+                ownFields.add(fieldName);
+                if (fieldType != null) ownFieldTypes.put(fieldName, fieldType);
+                addTerms(info.getFieldTerms(), fieldName);
             }
+        }
+
+        Set<String> ownMethods = new HashSet<>();
+        for (MethodDeclaration md : type.getMethods()) {
+            ownMethods.add(md.getNameAsString());
         }
 
         for (MethodDeclaration md : type.getMethods()) {
@@ -139,20 +157,72 @@ public final class ProjectParser {
             addTerms(nameTerms, md.getNameAsString());
 
             TermBag bodyTerms = new TermBag();
+            int selfCoupling = 0;
+            Map<String, Integer> classCoupling = Collections.emptyMap();
             Optional<BlockStmt> body = md.getBody();
+            boolean trivial = !body.isPresent() || isTrivialMethod(md, body.get());
             if (body.isPresent()) {
                 List<String> identifiers = new ArrayList<>();
+                Map<String, String> varTypes = variableTypes(md, body.get(), ownFieldTypes);
                 MethodBodyTermCollector collector =
-                        new MethodBodyTermCollector(vocabulary, localNames(md, body.get()),
-                                options.includeLocalVariables);
+                        new MethodBodyTermCollector(vocabulary, info.getSimpleName(),
+                                ownFields, ownMethods, localNames(md, body.get()),
+                                varTypes, options.includeLocalVariables);
                 body.get().accept(collector, identifiers);
                 for (String id : identifiers) addTerms(bodyTerms, id);
+                selfCoupling = collector.getSelfCoupling();
+                classCoupling = collector.getClassCoupling();
             }
 
             info.addMethod(new MethodInfo(info, md.getNameAsString(),
-                    md.getSignature().asString(), bodyTerms, nameTerms));
+                    md.getSignature().asString(), bodyTerms, nameTerms,
+                    trivial, selfCoupling, classCoupling));
         }
         return info;
+    }
+
+    /** True for {@code main} and single-statement getters/setters. */
+    private static boolean isTrivialMethod(MethodDeclaration md, BlockStmt body) {
+        if ("main".equals(md.getNameAsString())) return true;
+        if (body.getStatements().size() != 1) return false;
+        Statement stmt = body.getStatement(0);
+        if (stmt instanceof ReturnStmt) {
+            Optional<Expression> expr = ((ReturnStmt) stmt).getExpression();
+            if (!expr.isPresent()) return true;
+            Expression e = expr.get();
+            return e.isNameExpr() || (e.isFieldAccessExpr() && e.asFieldAccessExpr().getScope().isThisExpr());
+        }
+        if (stmt instanceof ExpressionStmt) {
+            Expression e = ((ExpressionStmt) stmt).getExpression();
+            if (e instanceof AssignExpr) {
+                AssignExpr assign = (AssignExpr) e;
+                Expression target = assign.getTarget();
+                Expression value = assign.getValue();
+                boolean simpleTarget = target.isNameExpr()
+                        || (target.isFieldAccessExpr() && target.asFieldAccessExpr().getScope().isThisExpr());
+                return simpleTarget && value.isNameExpr();
+            }
+        }
+        return false;
+    }
+
+    /** Maps field, parameter, and local variable names to their declared simple type names. */
+    private static Map<String, String> variableTypes(MethodDeclaration md, BlockStmt body,
+                                                     Map<String, String> ownFieldTypes) {
+        Map<String, String> types = new HashMap<>(ownFieldTypes);
+        for (Parameter p : md.getParameters()) {
+            String t = ProjectVocabulary.simpleTypeName(p.getType().asString());
+            if (t != null) types.put(p.getNameAsString(), t);
+        }
+        for (Parameter p : body.findAll(Parameter.class)) {
+            String t = ProjectVocabulary.simpleTypeName(p.getType().asString());
+            if (t != null) types.put(p.getNameAsString(), t);
+        }
+        for (VariableDeclarator v : body.findAll(VariableDeclarator.class)) {
+            String t = ProjectVocabulary.simpleTypeName(v.getType().asString());
+            if (t != null) types.put(v.getNameAsString(), t);
+        }
+        return types;
     }
 
     /** Parameters, local variables, lambda and catch parameters of a method. */

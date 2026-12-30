@@ -1,13 +1,16 @@
 package moveMethodRefactoring.parsing;
 
 import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.EnumConstantDeclaration;
 import com.github.javaparser.ast.body.FieldDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.VariableDeclarator;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -26,6 +29,8 @@ final class ProjectVocabulary {
 
     private final Set<String> fieldNames = new HashSet<>();
     private final Set<String> methodNames = new HashSet<>();
+    private final Set<String> classNames = new HashSet<>();
+    private final Map<String, String> methodReturnTypes = new HashMap<>();
 
     static ProjectVocabulary of(Collection<CompilationUnit> units) {
         ProjectVocabulary v = new ProjectVocabulary();
@@ -36,6 +41,9 @@ final class ProjectVocabulary {
     }
 
     void add(CompilationUnit cu) {
+        for (ClassOrInterfaceDeclaration c : cu.findAll(ClassOrInterfaceDeclaration.class)) {
+            classNames.add(c.getNameAsString());
+        }
         for (FieldDeclaration f : cu.findAll(FieldDeclaration.class)) {
             for (VariableDeclarator var : f.getVariables()) {
                 fieldNames.add(var.getNameAsString());
@@ -45,7 +53,12 @@ final class ProjectVocabulary {
             fieldNames.add(e.getNameAsString());
         }
         for (MethodDeclaration m : cu.findAll(MethodDeclaration.class)) {
-            methodNames.add(m.getNameAsString());
+            String name = m.getNameAsString();
+            methodNames.add(name);
+            String retType = simpleTypeName(m.getType().asString());
+            if (retType != null && !methodReturnTypes.containsKey(name)) {
+                methodReturnTypes.put(name, retType);
+            }
         }
     }
 
@@ -55,5 +68,26 @@ final class ProjectVocabulary {
 
     boolean isProjectMethod(String name) {
         return methodNames.contains(name);
+    }
+
+    boolean isProjectClass(String simpleName) {
+        return classNames.contains(simpleName);
+    }
+
+    String returnTypeOf(String methodName) {
+        return methodReturnTypes.get(methodName);
+    }
+
+    /** Strips package qualifiers, generic parameters, and array brackets to get a simple type name. */
+    static String simpleTypeName(String rawType) {
+        if (rawType == null || rawType.isEmpty()) return null;
+        int lt = rawType.indexOf('<');
+        String base = lt >= 0 ? rawType.substring(0, lt) : rawType;
+        int br = base.indexOf('[');
+        if (br >= 0) base = base.substring(0, br);
+        base = base.trim();
+        int dot = base.lastIndexOf('.');
+        if (dot >= 0) base = base.substring(dot + 1);
+        return base.isEmpty() ? null : base;
     }
 }
